@@ -649,9 +649,11 @@ let freshInstall=false;                // set in load() when there's no prior da
    "What's New" pop-up shows only the entries newer than the
    version this device last saw (see maybeWhatsNew).
    ============================================================ */
-const APP_VERSION=29;   // ⇄ sw.js cache "daybreak-v29"
+const APP_VERSION=30;   // ⇄ sw.js cache "daybreak-v30"
 const LASTSEEN_LS="daybreak_lastSeenVer";
 const PATCH_NOTES=[
+  {v:30,date:"2026-09-29",title:"Recurring tasks show up right away",notes:[
+    "Fixed daily/weekly/recurring tasks that stayed hidden on a new day and then “popped up” only after switching tabs — they now re-arm the moment the app syncs, so you see today’s fresh list immediately."]},
   {v:29,date:"2026-09-24",title:"The Dailies logo, front and centre",notes:[
     "The recurring-loop logo now sits right on the same line as your greeting, sized to match.",
     "On desktop, the sidebar shows the logo with the “dailies” wordmark up top, nicely aligned."]},
@@ -790,6 +792,17 @@ window.__dbApplyRemote=obj=>{                        // a copy arrived from the 
   if(rt>=lt){                                        // cloud is newer (or equal) → adopt it
     S=obj;
     if(sharedShop!==null)S.shopping=sharedShop.slice();   // the shared shopping list stays the authority when linked
+    // The adopted cloud copy can be from an EARLIER logical day (e.g. yesterday's
+    // completed daily tasks, still done=true / due=today). Roll it forward to today
+    // BEFORE rendering so recurring items re-arm immediately instead of staying hidden
+    // until a later focus event fires dayRollover (the "only overdue, then it randomly
+    // pops up" bug). Derived per-device → local-only, never stamps updatedAt / pushes.
+    try{
+      const tk=dayKey();
+      if(Array.isArray(S.bring)&&S.bringReset!==tk){S.bring.forEach(b=>b.done=false);S.bringReset=tk;}
+      if(S.lastSeenDay!==tk)S.lastSeenDay=tk;
+      refreshRecurring();
+    }catch(e){}
     saveLocalOnly();
     activeTab=(S.settings&&S.settings.tab)||activeTab;
     activeFilter=(S.settings&&S.settings.filter)||activeFilter;
