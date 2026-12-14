@@ -649,9 +649,11 @@ let freshInstall=false;                // set in load() when there's no prior da
    "What's New" pop-up shows only the entries newer than the
    version this device last saw (see maybeWhatsNew).
    ============================================================ */
-const APP_VERSION=30;   // ⇄ sw.js cache "daybreak-v30"
+const APP_VERSION=31;   // ⇄ sw.js cache "daybreak-v31"
 const LASTSEEN_LS="daybreak_lastSeenVer";
 const PATCH_NOTES=[
+  {v:31,date:"2026-12-14",title:"Recurring tasks keep their schedule",notes:[
+    "Fixed recurring tasks drifting: checking one off late no longer moves it to the day you ticked it. A weekly task stays on its original weekday and a monthly keeps its day of the month, even when you finish it a day or two late."]},
   {v:30,date:"2026-09-29",title:"Recurring tasks show up right away",notes:[
     "Fixed daily/weekly/recurring tasks that stayed hidden on a new day and then “popped up” only after switching tabs — they now re-arm the moment the app syncs, so you see today’s fresh list immediately."]},
   {v:29,date:"2026-09-24",title:"The Dailies logo, front and centre",notes:[
@@ -1161,17 +1163,24 @@ function addTask(o){
   save();
 }
 function recurNext(due,freq){
-  // Schedule the NEXT occurrence STRICTLY after today, so finishing an OVERDUE recurring task
-  // moves it into the future instead of landing on/before today (which refreshRecurring would
-  // then immediately re-arm — the old bug where overdue daily tasks kept popping back).
+  // Advance from the task's OWN scheduled date by whole intervals, preserving its original
+  // cadence (a weekly "every Monday" stays on Mondays, a monthly keeps its day-of-month) — we do
+  // NOT re-base onto today, so checking a task off late no longer drags the recurrence to the day
+  // you happened to tick it. We keep stepping until the next occurrence is STRICTLY after today, so
+  // finishing an OVERDUE recurring task still lands in the future instead of on/before today (which
+  // refreshRecurring would immediately re-arm — the old overdue-daily-pops-back bug the loop fixes too).
   // Formats WITHOUT the 3 AM shift (parseKey gives midnight; dayKey would push it a day back).
+  const step=dt=>{
+    if(freq==="daily")return addDays(dt,1);
+    if(freq==="weekly")return addDays(dt,7);
+    if(freq==="monthly"){const x=new Date(dt);x.setMonth(x.getMonth()+1);return x;}
+    return null;
+  };
+  if(!step(new Date()))return due;    // unknown frequency → leave as-is
   const today=parseKey(dayKey());
-  let d=parseKey(due||dayKey());
-  if(d<today)d=today;                 // an overdue task's next one starts counting from today
-  if(freq==="daily")d=addDays(d,1);
-  else if(freq==="weekly")d=addDays(d,7);
-  else if(freq==="monthly"){const x=new Date(d);x.setMonth(x.getMonth()+1);d=x;}
-  else return due;
+  let d=step(parseKey(due||dayKey()));// at least one interval past the scheduled date
+  let guard=0;
+  while(d<=today && guard++<4000)d=step(d);   // catch up past today if it was overdue, keeping cadence
   return fmtCal(d);
 }
 function toggleTask(id){
