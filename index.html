@@ -342,10 +342,10 @@
   /* ---------- update banner (a new build is ready) ---------- */
   .updbar{position:fixed;left:50%;transform:translateX(-50%) translateY(20px);
     bottom:calc(96px + env(safe-area-inset-bottom));width:calc(100% - 28px);max-width:492px;
-    display:flex;align-items:center;gap:12px;z-index:96;opacity:0;transition:.3s;
+    display:flex;align-items:center;gap:12px;z-index:96;opacity:0;transition:.3s;pointer-events:none;
     background:var(--surface);color:var(--ink);border:1px solid var(--line);
     border-radius:var(--r-item);padding:12px 14px;box-shadow:var(--shadow-lg)}
-  .updbar.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .updbar.show{opacity:1;transform:translateX(-50%) translateY(0);pointer-events:auto}
   .updbar span{flex:1;font-size:13.5px;font-weight:600}
   .updbar .updbtn{flex:none;appearance:none;border:0;cursor:pointer;background:var(--coral);
     color:var(--on-coral);font-family:var(--font-display);font-weight:700;font-size:13.5px;
@@ -709,10 +709,12 @@ function trimLog(){
    "What's New" pop-up shows only the entries newer than the
    version this device last saw (see maybeWhatsNew).
    ============================================================ */
-const APP_VERSION=33;             // ⇄ sw.js cache "daybreak-v33"
+const APP_VERSION=34;             // ⇄ sw.js cache "daybreak-v34"
 const DISPLAY_VERSION="1.0";      // human-facing milestone
 const LASTSEEN_LS="daybreak_lastSeenVer";
 const PATCH_NOTES=[
+  {v:34,dv:"1.0",date:"2026-12-18",title:"Fixed: couldn’t add or tap near the bottom",notes:[
+    "Fixed the “Add anything…” box and the ＋ button not responding to taps — an invisible update bar was sitting on top of them and swallowing every tap."]},
   {v:33,dv:"1.0",date:"2026-12-18",title:"Dailies 1.0 — safer and sturdier",notes:[
     "Your view settings (which list, which filter, light/dark) now stay on this device and never overwrite what you’ve set on your other devices.",
     "“Clear everything” now clears only this device — your cloud backup and any shared list are left untouched, and nothing empty is pushed to your other devices.",
