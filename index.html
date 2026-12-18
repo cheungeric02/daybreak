@@ -649,9 +649,12 @@ let freshInstall=false;                // set in load() when there's no prior da
    "What's New" pop-up shows only the entries newer than the
    version this device last saw (see maybeWhatsNew).
    ============================================================ */
-const APP_VERSION=31;   // ⇄ sw.js cache "daybreak-v31"
+const APP_VERSION=32;   // ⇄ sw.js cache "daybreak-v32"
 const LASTSEEN_LS="daybreak_lastSeenVer";
 const PATCH_NOTES=[
+  {v:32,date:"2026-12-18",title:"Recurring tasks: fewer ways to drift",notes:[
+    "Unchecking a recurring task you ticked off by mistake now puts its schedule back where it was, instead of resetting it to today.",
+    "Monthly tasks on the 29th–31st no longer skip a month or creep earlier: a task due the 31st lands on the last day of a short month (Feb) and snaps back to the 31st the next month."]},
   {v:31,date:"2026-12-14",title:"Recurring tasks keep their schedule",notes:[
     "Fixed recurring tasks drifting: checking one off late no longer moves it to the day you ticked it. A weekly task stays on its original weekday and a monthly keeps its day of the month, even when you finish it a day or two late."]},
   {v:30,date:"2026-09-29",title:"Recurring tasks show up right away",notes:[
@@ -1162,26 +1165,31 @@ function addTask(o){
     created:dayKey(),day:dayKey(),due:null,bill:false,recur:null,time:null},o));
   save();
 }
-function recurNext(due,freq){
-  // Advance from the task's OWN scheduled date by whole intervals, preserving its original
-  // cadence (a weekly "every Monday" stays on Mondays, a monthly keeps its day-of-month) — we do
-  // NOT re-base onto today, so checking a task off late no longer drags the recurrence to the day
-  // you happened to tick it. We keep stepping until the next occurrence is STRICTLY after today, so
+function recurNext(due,freq,dom){
+  // Advance from the task's OWN scheduled date by whole intervals, preserving its original cadence —
+  // we do NOT re-base onto today, so checking a task off late no longer drags the recurrence to the
+  // day you happened to tick it. Keep stepping until the next occurrence is STRICTLY after today, so
   // finishing an OVERDUE recurring task still lands in the future instead of on/before today (which
   // refreshRecurring would immediately re-arm — the old overdue-daily-pops-back bug the loop fixes too).
-  // Formats WITHOUT the 3 AM shift (parseKey gives midnight; dayKey would push it a day back).
-  const step=dt=>{
-    if(freq==="daily")return addDays(dt,1);
-    if(freq==="weekly")return addDays(dt,7);
-    if(freq==="monthly"){const x=new Date(dt);x.setMonth(x.getMonth()+1);return x;}
-    return null;
-  };
-  if(!step(new Date()))return due;    // unknown frequency → leave as-is
+  // Monthly keeps its intended day-of-month `dom`, clamped to the month's last day when the month is
+  // shorter and SNAPPING BACK afterwards (a 31st task → Feb 28 → Mar 31, never ratcheting down to the
+  // 28th). Formats WITHOUT the 3 AM shift (parseKey gives midnight; dayKey would push it a day back).
   const today=parseKey(dayKey());
-  let d=step(parseKey(due||dayKey()));// at least one interval past the scheduled date
-  let guard=0;
-  while(d<=today && guard++<4000)d=step(d);   // catch up past today if it was overdue, keeping cadence
-  return fmtCal(d);
+  const start=parseKey(due||dayKey());
+  if(freq==="daily"||freq==="weekly"){
+    const inc=freq==="daily"?1:7;
+    let d=addDays(start,inc),guard=0;           // at least one interval past the scheduled date
+    while(d<=today && guard++<4000)d=addDays(d,inc); // catch up past today if overdue, keeping cadence
+    return fmtCal(d);
+  }
+  if(freq==="monthly"){
+    const want=dom||start.getDate();            // intended day-of-month (remembered, so 31 stays 31)
+    let y=start.getFullYear(),m=start.getMonth(),d,guard=0;
+    const atMonth=(yy,mm)=>new Date(yy,mm,Math.min(want,new Date(yy,mm+1,0).getDate())); // clamp to month end
+    do{ m++; if(m>11){m=0;y++;} d=atMonth(y,m); }while(d<=today && guard++<4000);
+    return fmtCal(d);
+  }
+  return due;    // unknown frequency → leave as-is
 }
 function toggleTask(id){
   const t=S.tasks.find(x=>x.id===id);if(!t)return;
@@ -1189,14 +1197,18 @@ function toggleTask(id){
   if(!t.done){
     t.done=true;t.doneAt=new Date().toISOString();t.doneDay=tk;
     S.log.push({title:t.title,at:t.doneAt,day:tk,list:t.list});
-    if(t.recur)t.due=recurNext(t.due||tk,t.recur); // checked off now; schedule next occurrence
+    if(t.recur){
+      if(t.recur==="monthly"&&!t.recurDom)t.recurDom=parseKey(t.due||tk).getDate(); // remember intended day-of-month once
+      t._prevDue=t.due||null;                        // stash pre-advance due so an accidental uncheck can restore it
+      t.due=recurNext(t.due||tk,t.recur,t.recurDom); // checked off now; schedule next occurrence
+    }
     save();render();
     toast(t.recur?"Done ✓ — comes back "+t.recur:"Done ✓");
     afterComplete(id);
   }else{
     t.done=false;delete t.doneAt;delete t.doneDay;
     const i=S.log.findIndex(l=>l.title===t.title&&l.day===tk);if(i>=0)S.log.splice(i,1);
-    if(t.recur)t.due=tk; // pending again today
+    if(t.recur){t.due=(t._prevDue!=null?t._prevDue:tk);delete t._prevDue;} // restore the schedule instead of snapping to today
     save();render();
   }
 }
@@ -1204,7 +1216,7 @@ function toggleTask(id){
 function refreshRecurring(){
   const tk=dayKey();let ch=false;
   S.tasks.forEach(t=>{
-    if(t.recur&&t.done&&t.due&&t.due<=tk){t.done=false;delete t.doneAt;delete t.doneDay;t.day=tk;ch=true;}
+    if(t.recur&&t.done&&t.due&&t.due<=tk){t.done=false;delete t.doneAt;delete t.doneDay;delete t._prevDue;t.day=tk;ch=true;}
   });
   // Re-arming a recurring item is derived automatically on every device — NOT a user edit.
   // Persist locally but DON'T stamp updatedAt / push, or a behind device would falsely mark
@@ -1533,8 +1545,12 @@ function openEdit(id){
   $("#eSave").onclick=()=>{
     const title=$("#eTitle").value.trim();if(!title){$("#eTitle").focus();return;}
     const due=$("#eDue").value||null;const recur=cur.recur==="none"?null:cur.recur;
-    if(t){Object.assign(t,{title,list:cur.list,due:(recur&&!due?dayKey():due),recur,pri:cur.pri,bill:cur.bill});}
-    else addTask({title,list:cur.list,due:(recur&&!due?dayKey():due),recur,pri:cur.pri,bill:cur.bill,day:dayKey()});
+    const effDue=(recur&&!due?dayKey():due);
+    // Monthly tasks remember their intended day-of-month from the due date, so editing the date here
+    // re-anchors a drifted task cleanly; non-monthly tasks carry no anchor day.
+    const recurDom=(recur==="monthly"&&effDue?parseKey(effDue).getDate():null);
+    if(t){Object.assign(t,{title,list:cur.list,due:effDue,recur,pri:cur.pri,bill:cur.bill,recurDom});}
+    else addTask({title,list:cur.list,due:effDue,recur,pri:cur.pri,bill:cur.bill,recurDom,day:dayKey()});
     save();closeSheet();render();if($("#v-recurring").classList.contains("active"))renderRecurring();
   };
   if(t)$("#eDel").onclick=()=>{S.tasks=S.tasks.filter(x=>x.id!==id);save();closeSheet();render();if($("#v-recurring").classList.contains("active"))renderRecurring();toast("Deleted");};
