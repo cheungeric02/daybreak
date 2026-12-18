@@ -19,7 +19,7 @@
   :root{
     --ground:#FBF0E4; --ground-2:#F3E2D0; --surface:#FFFBF6;
     --surface-tonal:#FCE1D2; --surface-teal:#F5E3EE;
-    --ink:#2A1D15; --ink-soft:#665248; --muted:#9A8578; --line:#EEDDCB;
+    --ink:#2A1D15; --ink-soft:#665248; --muted:#6E5848; --line:#EEDDCB;
     --coral:#EA5A32; --coral-deep:#B4141B; --on-coral:#FFFFFF;
     --teal:#8A2D5F; --teal-soft:#B25A88;
     --amber:#C67F12; --amber-bg:#FBEBD2;
@@ -34,7 +34,7 @@
   @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
     --ground:#17110C; --ground-2:#20180F; --surface:#221A12;
     --surface-tonal:#3A2015; --surface-teal:#241520;
-    --ink:#F4ECE3; --ink-soft:#C7B7AB; --muted:#8A7A6D; --line:#33281F;
+    --ink:#F4ECE3; --ink-soft:#C7B7AB; --muted:#A99685; --line:#33281F;
     --coral:#FF8A5C; --coral-deep:#FFB59A; --on-coral:#2A0E06;
     --teal:#E39AC0; --teal-soft:#C77BA3;
     --amber:#F0B357; --amber-bg:#33260F;
@@ -46,7 +46,7 @@
   :root[data-theme="dark"]{
     --ground:#17110C; --ground-2:#20180F; --surface:#221A12;
     --surface-tonal:#3A2015; --surface-teal:#241520;
-    --ink:#F4ECE3; --ink-soft:#C7B7AB; --muted:#8A7A6D; --line:#33281F;
+    --ink:#F4ECE3; --ink-soft:#C7B7AB; --muted:#A99685; --line:#33281F;
     --coral:#FF8A5C; --coral-deep:#FFB59A; --on-coral:#2A0E06;
     --teal:#E39AC0; --teal-soft:#C77BA3;
     --amber:#F0B357; --amber-bg:#33260F;
@@ -165,6 +165,9 @@
   .sechd .count{font-size:12px;color:var(--muted);font-weight:700;background:var(--ground-2);padding:2px 9px;border-radius:99px}
   .card{background:var(--surface);border-radius:var(--r-card);box-shadow:var(--shadow);border:1px solid var(--line);overflow:hidden}
   .empty{padding:20px 16px;text-align:center;color:var(--muted);font-size:13.5px;font-weight:500}
+  .empty-first{padding:34px 20px}
+  .empty-first .ef-title{font-size:17px;font-weight:700;color:var(--ink);margin-bottom:6px}
+  .empty-first .ef-sub{font-size:13.5px;line-height:1.5;color:var(--muted);max-width:30ch;margin:0 auto}
 
   /* ---------- list tabs (Personal / Work) ---------- */
   .ltabs{display:flex;gap:9px;margin:20px 0 12px}
@@ -329,6 +332,29 @@
     z-index:95;opacity:0;transition:.25s;pointer-events:none;box-shadow:var(--shadow-lg);max-width:calc(100% - 28px)}
   .toast.show{opacity:1;transform:translateX(-50%) translateY(-6px)}
   .toast{display:inline-flex;align-items:center;gap:2px}
+  .toast.has-act{pointer-events:auto;gap:12px;padding-right:8px}
+  .toast .toact{appearance:none;border:0;background:transparent;color:var(--coral);
+    font-family:var(--font-display);font-weight:800;font-size:13.5px;cursor:pointer;
+    padding:6px 10px;border-radius:var(--r-pill)}
+  .toast .toact:hover{background:rgba(255,255,255,.12)}
+  .toast .toact:focus-visible{outline:2px solid var(--coral);outline-offset:2px}
+
+  /* ---------- update banner (a new build is ready) ---------- */
+  .updbar{position:fixed;left:50%;transform:translateX(-50%) translateY(20px);
+    bottom:calc(96px + env(safe-area-inset-bottom));width:calc(100% - 28px);max-width:492px;
+    display:flex;align-items:center;gap:12px;z-index:96;opacity:0;transition:.3s;
+    background:var(--surface);color:var(--ink);border:1px solid var(--line);
+    border-radius:var(--r-item);padding:12px 14px;box-shadow:var(--shadow-lg)}
+  .updbar.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .updbar span{flex:1;font-size:13.5px;font-weight:600}
+  .updbar .updbtn{flex:none;appearance:none;border:0;cursor:pointer;background:var(--coral);
+    color:var(--on-coral);font-family:var(--font-display);font-weight:700;font-size:13.5px;
+    padding:9px 14px;border-radius:var(--r-pill)}
+  .updbar .updbtn:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+
+  /* ---------- keyboard focus (accessibility) ---------- */
+  .task:focus-visible,.sitem:focus-visible{outline:2px solid var(--coral);outline-offset:2px;border-radius:var(--r-item)}
+  .task .check:focus-visible,.sitem .check:focus-visible,.chip:focus-visible{outline:2px solid var(--coral);outline-offset:3px;border-radius:50%}
 
   /* ---------- patch notes (Settings list + What's New pop-up) ---------- */
   .patchlist{max-height:340px;overflow-y:auto;border:1px solid var(--line);border-radius:var(--r-item);
@@ -624,9 +650,10 @@
 </div>
 
 <div class="scrim" id="scrim"></div>
-<div class="sheet" id="sheet"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
 <canvas class="confetti" id="confetti"></canvas>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="updbar" id="updbar" role="status"><span>A new version is ready.</span><button type="button" class="updbtn" id="updBtn">Reload now</button></div>
 
 <script>
 "use strict";
@@ -640,18 +667,58 @@ const SHARECODE_LS="daybreak_sharecode";  // shared-shopping-list code (matches 
 let booting=true;                      // while true, save() won't stamp updatedAt (keeps fresh reinstalls from clobbering the cloud)
 let freshInstall=false;                // set in load() when there's no prior data on this device — a genuinely new install
 
+/* ---- device-local UI prefs (which list/filter, light-or-dark) ----
+   These live OUTSIDE the synced blob so they never cross devices or
+   clobber the cloud: changing them persists here only, never pushes. */
+const PREFS_LS="daybreak_prefs";
+let prefs={theme:"auto",tab:"personal",filter:"week"};
+function savePrefs(){try{localStorage.setItem(PREFS_LS,JSON.stringify(prefs));}catch(e){}}
+function initPrefs(){
+  let had=false; try{had=localStorage.getItem(PREFS_LS)!=null;}catch(e){}
+  if(had){ try{prefs=Object.assign(prefs,JSON.parse(localStorage.getItem(PREFS_LS))||{});}catch(e){} return; }
+  // first run on this device: migrate any legacy prefs out of the (synced) settings blob, then own them locally
+  if(S&&S.settings){
+    if(S.settings.theme)prefs.theme=S.settings.theme;
+    if(S.settings.tab)prefs.tab=S.settings.tab;
+    if(S.settings.filter)prefs.filter=S.settings.filter;
+  }
+  savePrefs();
+}
+
+/* ---- keep the activity log bounded so it can't grow without limit (localStorage quota) ---- */
+const LOG_KEEP_DAYS=90, LOG_KEEP_MAX=600;
+function trimLog(){
+  if(!Array.isArray(S.log))return false;
+  const before=S.log.length;
+  const cutoff=dayKey(addDays(new Date(),-LOG_KEEP_DAYS));   // YYYY-MM-DD sorts lexicographically
+  S.log=S.log.filter(l=>!l.day||l.day>=cutoff);
+  if(S.log.length>LOG_KEEP_MAX)S.log=S.log.slice(S.log.length-LOG_KEEP_MAX);
+  return S.log.length!==before;
+}
+
 /* ============================================================
    PATCH NOTES — every shipped update, newest first.
-   APP_VERSION is the build number; keep it in lockstep with the
-   service-worker cache constant (sw.js: "daybreak-v<APP_VERSION>").
-   Bump both together on every change and add a new entry on top.
+   Two-tier versioning (same scheme as Nest): APP_VERSION is the
+   build number — keep it in lockstep with the service-worker cache
+   constant (sw.js: "daybreak-v<APP_VERSION>") and bump both on every
+   change. DISPLAY_VERSION is the human-facing milestone ("1.0") shown
+   as "Dailies <DISPLAY_VERSION> · build <APP_VERSION>". A patch-notes
+   entry may carry a `dv` tag for its display version; small follow-up
+   fixes fold into the current display version's entry going forward.
    The Settings list renders this whole array; the one-time
    "What's New" pop-up shows only the entries newer than the
    version this device last saw (see maybeWhatsNew).
    ============================================================ */
-const APP_VERSION=32;   // ⇄ sw.js cache "daybreak-v32"
+const APP_VERSION=33;             // ⇄ sw.js cache "daybreak-v33"
+const DISPLAY_VERSION="1.0";      // human-facing milestone
 const LASTSEEN_LS="daybreak_lastSeenVer";
 const PATCH_NOTES=[
+  {v:33,dv:"1.0",date:"2026-12-18",title:"Dailies 1.0 — safer and sturdier",notes:[
+    "Your view settings (which list, which filter, light/dark) now stay on this device and never overwrite what you’ve set on your other devices.",
+    "“Clear everything” now clears only this device — your cloud backup and any shared list are left untouched, and nothing empty is pushed to your other devices.",
+    "Deleting a task, or removing / clearing shopping items, now shows a quick Undo.",
+    "Fixed a shared shopping list that could replace your own list when you unlinked it, and a task carried over from an earlier day that wouldn’t appear under “Done today”.",
+    "Friendlier first run (starts empty), keyboard & screen-reader support, a heads-up if device storage is full, and a “Reload now” prompt when a new version is ready."]},
   {v:32,date:"2026-12-18",title:"Recurring tasks: fewer ways to drift",notes:[
     "Unchecking a recurring task you ticked off by mistake now puts its schedule back where it was, instead of resetting it to today.",
     "Monthly tasks on the 29th–31st no longer skip a month or creep earlier: a task due the 31st lands on the last day of a short month (Feb) and snaps back to the 31st the next month."]},
@@ -742,28 +809,12 @@ function seed(){
   return {
     settings:{name:"",dayReset:3,theme:"auto",tab:"personal",filter:"week",syncKey:"",shareCode:"",gcalClient:"",gcalPaused:false},
     updatedAt:0,   // 0 = never edited by a person; keeps a fresh seed from ever overwriting the cloud backup
-    bring:[{id:uid(),label:"Laptop",done:false},{id:uid(),label:"Gym bag",done:false},
-           {id:uid(),label:"Meds",done:false},{id:uid(),label:"Umbrella",done:false}],
+    // A new install starts EMPTY — a friendly empty-state greets you, not someone else's sample data.
+    bring:[],
     bringReset:tk,
-    tasks:[
-      {id:uid(),title:"Submit dental insurance claim",list:"personal",pri:true,done:false,created:tk,day:tk,due:tk,bill:false,recur:null},
-      {id:uid(),title:"Pay hydro bill",list:"personal",pri:false,done:false,created:tk,day:tk,due:dayKey(addDays(new Date(),4)),bill:true,recur:"monthly"},
-      {id:uid(),title:"Visa ····4021 payment",list:"personal",pri:false,done:false,created:tk,day:tk,due:dayKey(addDays(new Date(),3)),bill:true,recur:"monthly"},
-      {id:uid(),title:"Text mom back",list:"personal",pri:false,done:false,created:tk,day:tk,due:null,bill:false,recur:null},
-      {id:uid(),title:"Send Q3 numbers to finance",list:"work",pri:false,done:false,created:tk,day:tk,due:null,bill:false,recur:null},
-      {id:uid(),title:"Reply to vendor email",list:"work",pri:false,done:false,created:tk,day:tk,due:null,bill:false,recur:null},
-    ],
-    shopping:[
-      {id:uid(),name:"Rotisserie chicken",cat:"costco",done:false},
-      {id:uid(),name:"Paper towels",cat:"costco",done:false},
-      {id:uid(),name:"Milk",cat:"general",done:false},
-      {id:uid(),name:"Bananas",cat:"general",done:false},
-    ],
-    calendar:[ /* mock calendar — Phase 2 replaces with real Google Calendar */
-      {id:"c1",title:"Dentist appointment",time:"3:00 PM",list:"personal"},
-      {id:"c2",title:"1:1 with Priya",time:"2:00 PM",list:"work"},
-      {id:"c3",title:"Pick up dry cleaning",time:"5:30 PM",list:"personal"},
-    ],
+    tasks:[],
+    shopping:[],
+    calendar:[],   // Phase 2 replaces with real Google Calendar
     log:[], // {title, at(ISO), day, list}
     lastSeenDay:tk,
   };
@@ -773,14 +824,19 @@ function load(){
   freshInstall=true;   // no prior data on this device → a genuinely new install (suppresses the What's New pop-up)
   S=seed();save();
 }
+/* Write the main state to localStorage; warn (once visible) if the device is out of room. */
+function persistState(){
+  try{localStorage.setItem(KEY,JSON.stringify(S));return true;}
+  catch(e){ if(!booting){try{toast("Couldn’t save — this device is out of storage. Clear some space or remove old items.");}catch(_){}} return false; }
+}
 function save(){
   if(!booting)S.updatedAt=Date.now();            // mark genuine user edits so the newest copy wins across devices
-  try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}
+  persistState();
   scheduleCloudPush();
   if(!booting)maybeBackup();                      // capture the day's first real edit as a restorable snapshot
 }
 /* Persist to localStorage WITHOUT stamping/pushing — used when adopting a copy that came FROM the cloud. */
-function saveLocalOnly(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+function saveLocalOnly(){persistState();}
 
 /* ---- cloud bridge (talks to the Firebase module at the end of the file) ---- */
 let cloudPushT=null;
@@ -796,6 +852,9 @@ window.__dbApplyRemote=obj=>{                        // a copy arrived from the 
   const rt=obj.updatedAt||0, lt=(S&&S.updatedAt)||0;
   if(rt>=lt){                                        // cloud is newer (or equal) → adopt it
     S=obj;
+    // Firebase drops empty arrays → they read back as undefined. Normalize before anything touches them.
+    ["tasks","shopping","bring","calendar","log"].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[];});
+    if(!S.settings||typeof S.settings!=="object")S.settings={};
     if(sharedShop!==null)S.shopping=sharedShop.slice();   // the shared shopping list stays the authority when linked
     // The adopted cloud copy can be from an EARLIER logical day (e.g. yesterday's
     // completed daily tasks, still done=true / due=today). Roll it forward to today
@@ -809,8 +868,7 @@ window.__dbApplyRemote=obj=>{                        // a copy arrived from the 
       refreshRecurring();
     }catch(e){}
     saveLocalOnly();
-    activeTab=(S.settings&&S.settings.tab)||activeTab;
-    activeFilter=(S.settings&&S.settings.filter)||activeFilter;
+    // NB: which list/filter (and light/dark) are device-local prefs now — never adopted from the cloud copy.
     try{applyTheme();render();if($("#v-shopping")&&$("#v-shopping").classList.contains("active"))renderShopping();}catch(e){}
     maybeBackup();                                    // snapshot the real cloud state once per day
   }else{                                             // local is newer (offline edits) → push it up
@@ -824,9 +882,30 @@ window.__dbApplyRemote=obj=>{                        // a copy arrived from the 
 let sharedShop=null;
 function shopShared(){return sharedShop!==null&&!!(window.__dbShared&&window.__dbShared.connected);}
 window.__dbSharedSeed=()=>Array.isArray(S.shopping)?S.shopping:[];   // used to seed an empty shared list from this device
+/* When you link a shared list, your OWN shopping list is set aside (persisted, so a reload
+   keeps it) and restored when you unlink — so unlinking never leaves you with the partner's
+   items as your personal list. */
+const PERSONALSHOP_LS="daybreak_personalshop";
+let personalShopBackup=null;
+function stashPersonalShopOnce(){
+  let has=false; try{has=localStorage.getItem(PERSONALSHOP_LS)!=null;}catch(e){}
+  if(has){ if(personalShopBackup===null){ try{personalShopBackup=JSON.parse(localStorage.getItem(PERSONALSHOP_LS))||[];}catch(e){personalShopBackup=[];} } return; }
+  personalShopBackup=Array.isArray(S.shopping)?S.shopping.slice():[];
+  try{localStorage.setItem(PERSONALSHOP_LS,JSON.stringify(personalShopBackup));}catch(e){}
+}
 window.__dbSharedApply=arr=>{                        // the shared list changed (or unlinked with null)
-  sharedShop = arr===null?null:arr;
-  if(arr!==null){ S.shopping=arr.slice(); saveLocalOnly(); }   // adopt without stamping/pushing the personal blob
+  if(arr===null){                                   // unlinked → give the user their own list back
+    sharedShop=null;
+    if(personalShopBackup!==null){ S.shopping=personalShopBackup; }
+    else { try{const r=localStorage.getItem(PERSONALSHOP_LS); if(r)S.shopping=JSON.parse(r)||[];}catch(e){} }
+    personalShopBackup=null;
+    try{localStorage.removeItem(PERSONALSHOP_LS);}catch(e){}
+    saveLocalOnly();
+  }else{
+    if(sharedShop===null)stashPersonalShopOnce();   // transitioning into "linked": remember the personal list first
+    sharedShop=arr;
+    S.shopping=arr.slice(); saveLocalOnly();         // adopt without stamping/pushing the personal blob
+  }
   try{if($("#v-shopping")&&$("#v-shopping").classList.contains("active"))renderShopping();}catch(e){}
 };
 window.__dbCloudStatus=(msg,state)=>{
@@ -928,8 +1007,7 @@ function restoreBackup(day,src){
     ["tasks","shopping","bring","calendar","log"].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[];});  // guard against Firebase dropping empty arrays
     if(sharedShop!==null)S.shopping=sharedShop.slice();      // a linked shared shopping list stays the authority
     save();                                                  // stamps updatedAt=now → becomes the new truth & pushes to cloud
-    closeSheet();applyTheme();
-    activeTab=(S.settings&&S.settings.tab)||activeTab;activeFilter=(S.settings&&S.settings.filter)||activeFilter;
+    closeSheet();applyTheme();                               // which list/filter are device-local prefs — left as-is on restore
     render();if($("#v-shopping")&&$("#v-shopping").classList.contains("active"))renderShopping();
     toast("Restored the "+bkLabel(day)+" backup");
   };
@@ -1197,6 +1275,7 @@ function toggleTask(id){
   if(!t.done){
     t.done=true;t.doneAt=new Date().toISOString();t.doneDay=tk;
     S.log.push({title:t.title,at:t.doneAt,day:tk,list:t.list});
+    trimLog();                                       // keep the activity log bounded (quota safety)
     if(t.recur){
       if(t.recur==="monthly"&&!t.recurDom)t.recurDom=parseKey(t.due||tk).getDate(); // remember intended day-of-month once
       t._prevDue=t.due||null;                        // stash pre-advance due so an accidental uncheck can restore it
@@ -1262,8 +1341,11 @@ function render(){
   const now=new Date(),tk=dayKey();
   const nm=S.settings.name||"there";
   const hr=now.getHours();
-  const salut=hr<12?"Morning":hr<17?"Afternoon":"Evening";
-  $("#hello").textContent=salut+", "+nm+" "+(hr<12?"☀️":hr<18?"":"🌙");
+  // Before the day-reset hour (default 3 AM) it's still "last night" — the shown date is yesterday's,
+  // so greet like evening to match it instead of saying "Morning" against the previous day.
+  const lateNight=hr<dayResetHour();
+  const salut=lateNight?"Evening":hr<12?"Morning":hr<17?"Afternoon":"Evening";
+  $("#hello").textContent=salut+", "+nm+" "+(lateNight?"🌙":hr<12?"☀️":hr<18?"":"🌙");
   const dd=parseKey(tk); // logical day (rolls at 3 AM) — keep the shown date consistent with today's tasks
   $("#date").textContent=WD[dd.getDay()]+", "+MO[dd.getMonth()]+" "+dd.getDate();
   $("#streakN").textContent=streak();
@@ -1309,7 +1391,7 @@ function renderLeave(){
 function shopCatLabel(c){return c==="costco"?"Costco":"General";}
 function shopItemHtml(i){
   return '<div class="sitem'+(i.done?" done":"")+'" data-sid="'+i.id+'">'+
-    '<span class="check" data-schk="'+i.id+'"></span>'+
+    '<span class="check" data-schk="'+i.id+'" role="checkbox" tabindex="0" aria-checked="'+(i.done?"true":"false")+'" aria-label="'+(i.done?"Uncheck ":"Check off ")+escapeAttr(i.name)+'"></span>'+
     '<div class="body"><div class="ttl">'+escapeHtml(i.name)+'</div>'+
       (i.done?'<div class="scat">'+shopCatLabel(i.cat)+'</div>':"")+'</div>'+
     '<button class="srm" data-srm="'+i.id+'" aria-label="Remove">✕</button></div>';
@@ -1335,7 +1417,10 @@ function renderShopping(){
   $$("#shopBody .shopplus").forEach(b=>b.onclick=()=>{const inp=b.parentElement.querySelector(".shopin");shopAdd(b.dataset.cat,inp.value);inp.value="";inp.focus();});
   $$("#shopBody .shopin").forEach(inp=>inp.addEventListener("keydown",e=>{if(e.key==="Enter"){shopAdd(inp.dataset.cat,inp.value);inp.value="";}}));
   // toggle (checkbox or body) + remove
-  $$("#shopBody [data-schk]").forEach(el=>el.onclick=()=>shopToggle(el.dataset.schk));
+  $$("#shopBody [data-schk]").forEach(el=>{
+    el.onclick=()=>shopToggle(el.dataset.schk);
+    el.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();shopToggle(el.dataset.schk);}};
+  });
   $$("#shopBody .sitem .body").forEach(el=>el.onclick=()=>shopToggle(el.parentElement.dataset.sid));
   $$("#shopBody .srm").forEach(el=>el.onclick=e=>{e.stopPropagation();shopRemove(el.dataset.srm);});
 }
@@ -1349,13 +1434,28 @@ function shopToggle(id){const i=S.shopping.find(x=>x.id===id);if(!i)return;
   if(shopShared()){window.__dbShared.updateItem(id,{done:!i.done});return;}
   i.done=!i.done;save();renderShopping();}
 function shopRemove(id){
-  if(shopShared()){window.__dbShared.removeItem(id);return;}
-  S.shopping=S.shopping.filter(x=>x.id!==id);save();renderShopping();}
+  if(shopShared()){
+    const item=(sharedShop||[]).find(x=>x.id===id); if(!item)return;
+    window.__dbShared.removeItem(id);
+    toast("Removed","Undo",()=>{window.__dbShared.addItem(item);});
+    return;
+  }
+  const item=S.shopping.find(x=>x.id===id); if(!item)return;
+  S.shopping=S.shopping.filter(x=>x.id!==id);save();renderShopping();
+  toast("Removed","Undo",()=>{S.shopping.push(item);save();renderShopping();});
+}
 function shopClearChecked(){
   const doneItems=S.shopping.filter(i=>i.done);const n=doneItems.length;if(!n)return;
-  if(shopShared()){window.__dbShared.removeItems(doneItems.map(i=>i.id));toast("Cleared "+n+" checked item"+(n!==1?"s":""));return;}
+  const msg="Cleared "+n+" checked item"+(n!==1?"s":"");
+  if(shopShared()){
+    const snap=doneItems.slice();
+    window.__dbShared.removeItems(doneItems.map(i=>i.id));
+    toast(msg,"Undo",()=>{snap.forEach(it=>window.__dbShared.addItem(it));});
+    return;
+  }
+  const snap=doneItems.slice();
   S.shopping=S.shopping.filter(i=>!i.done);save();renderShopping();
-  toast("Cleared "+n+" checked item"+(n!==1?"s":""));
+  toast(msg,"Undo",()=>{snap.forEach(it=>S.shopping.push(it));save();renderShopping();});
 }
 
 function dueTag(t){
@@ -1378,8 +1478,8 @@ function taskHtml(t){
   if(t.fromCal)tags.push('<span class="tag cal">🗓 Calendar</span>');
   const meta=tags.length?'<div class="meta">'+tags.join("")+'</div>':"";
   const time=t.time?'<span class="time">'+t.time+'</span>':"";
-  return '<div class="task'+(t.pri?" pri":"")+(t.done?" done":"")+'" data-id="'+t.id+'">'+
-    '<span class="check" data-check="'+t.id+'"></span>'+
+  return '<div class="task'+(t.pri?" pri":"")+(t.done?" done":"")+'" data-id="'+t.id+'" role="button" tabindex="0" aria-label="Edit '+escapeAttr(t.title)+'">'+
+    '<span class="check" data-check="'+t.id+'" role="checkbox" tabindex="0" aria-checked="'+(t.done?"true":"false")+'" aria-label="'+(t.done?"Mark not done: ":"Mark done: ")+escapeAttr(t.title)+'"></span>'+
     '<div class="body"><div class="ttl">'+(t.pri&&!t.done?'<span class="star">★</span>':"")+escapeHtml(t.title)+'</div>'+meta+'</div>'+time+'</div>';
 }
 /* date filter — undated "anytime" tasks always show; dated tasks narrow to the window */
@@ -1399,6 +1499,13 @@ function countOpen(list){return S.tasks.filter(t=>t.list===list && !t.done && in
 function overdueCount(list){return S.tasks.filter(t=>t.list===list && !t.done && t.due && dueDiff(t)<0).length;}
 function overdueTotal(){return overdueCount("personal")+overdueCount("work");}
 function emptyMsg(){
+  // First run (or a genuinely empty app): warm welcome instead of a bare "nothing due".
+  if(!S.tasks.length){
+    return '<div class="empty empty-first">'+
+      '<div class="ef-title">Welcome to Dailies 👋</div>'+
+      '<div class="ef-sub">A calm place for today’s to-dos. Add your first one below — it’ll clear itself when the day turns over.</div>'+
+      '</div>';
+  }
   return '<div class="empty">'+({
     all:"Nothing here — you're clear ✨",
     today:"Nothing due today — you're clear ✨",
@@ -1411,7 +1518,7 @@ function emptyMsg(){
 function renderActive(){
   // overdue spotlight — show pill + filter chip only when something is past due
   const odTotal=overdueTotal();
-  if(activeFilter==="overdue" && odTotal===0)activeFilter=S.settings.filter&&S.settings.filter!=="overdue"?S.settings.filter:"week";
+  if(activeFilter==="overdue" && odTotal===0)activeFilter=prefs.filter&&prefs.filter!=="overdue"?prefs.filter:"week";
   const pill=$("#overduePill");if(pill){pill.hidden=odTotal===0;$("#odueN").textContent=odTotal;}
   const odChip=$(".fchip-odue");if(odChip)odChip.hidden=odTotal===0;
 
@@ -1427,7 +1534,9 @@ function renderActive(){
 }
 function renderDone(){
   const tk=dayKey();
-  const items=S.tasks.filter(t=>t.done && t.day===tk && t.list===activeTab).sort((a,b)=>(a.doneAt<b.doneAt?1:-1));
+  // key off the day it was COMPLETED (doneDay), so a task carried over from an earlier day still
+  // shows under "Done today" when you finish it today; fall back to day for pre-doneDay records.
+  const items=S.tasks.filter(t=>t.done && (t.doneDay||t.day)===tk && t.list===activeTab).sort((a,b)=>(a.doneAt<b.doneAt?1:-1));
   $("#doneN").textContent=items.length;
   const el=$("#listDone");
   el.innerHTML=items.length?items.map(taskHtml).join(""):'<div class="empty">Nothing done yet today</div>';
@@ -1435,8 +1544,15 @@ function renderDone(){
   $("#doneHd").style.display=items.length?"flex":"none";
 }
 function bindTasks(el){
-  $$(".check",el).forEach(c=>c.onclick=e=>{e.stopPropagation();toggleTask(c.dataset.check);});
-  $$(".task",el).forEach(t=>t.onclick=()=>openEdit(t.dataset.id));
+  $$(".check",el).forEach(c=>{
+    const go=e=>{e.stopPropagation();e.preventDefault();toggleTask(c.dataset.check);};
+    c.onclick=go;
+    c.onkeydown=e=>{if(e.key==="Enter"||e.key===" ")go(e);};
+  });
+  $$(".task",el).forEach(t=>{
+    t.onclick=()=>openEdit(t.dataset.id);
+    t.onkeydown=e=>{if(e.key==="Enter"&&e.target===t){e.preventDefault();openEdit(t.dataset.id);}};
+  });
 }
 
 /* ============================================================
@@ -1480,14 +1596,16 @@ function pnDate(d){
   const m=String(d).match(/^(\d{4})-(\d{2})-(\d{2})$/); if(!m)return d;
   return new Date(+m[1],+m[2]-1,+m[3]).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"});
 }
+// Version label for a patch-notes entry: "1.0 · build 33" when it carries a display version, else legacy "v33".
+function pnVerLabel(n){return n.dv?(n.dv+" · build "+n.v):("v"+n.v);}
 function pnEntryHtml(n,isNew){
   return '<div class="pn'+(isNew?" new":"")+'"><div class="pnhd"><b>'+escapeHtml(n.title)+'</b>'+
-    '<span class="pnv">v'+n.v+' · '+pnDate(n.date)+'</span></div>'+
+    '<span class="pnv">'+escapeHtml(pnVerLabel(n))+' · '+pnDate(n.date)+'</span></div>'+
     '<ul>'+n.notes.map(x=>'<li>'+escapeHtml(x)+'</li>').join("")+'</ul></div>';
 }
 function renderPatchList(){
   const el=$("#patchList"); if(el)el.innerHTML=PATCH_NOTES.map(n=>pnEntryHtml(n,n.v===APP_VERSION)).join("");
-  const sv=$("#setVer"); if(sv)sv.textContent="v"+APP_VERSION;
+  const sv=$("#setVer"); if(sv)sv.textContent=DISPLAY_VERSION+" · build "+APP_VERSION;
 }
 function readLastSeen(){try{const v=localStorage.getItem(LASTSEEN_LS);return v==null?null:parseInt(v,10);}catch(e){return null;}}
 function writeLastSeen(v){try{localStorage.setItem(LASTSEEN_LS,String(v));}catch(e){}}
@@ -1496,7 +1614,7 @@ function showWhatsNew(entries){
   let h='<span class="wn-badge">What’s New</span>'+
         '<h3>'+escapeHtml(multi?"Here’s what changed":entries[0].title)+'</h3>'+
         '<p class="wn-sub">'+(multi?entries.length+" updates since you were last here"
-                                   :pnDate(entries[0].date)+" · v"+entries[0].v)+'</p>';
+                                   :pnDate(entries[0].date)+" · "+pnVerLabel(entries[0]))+'</p>';
   if(multi)h+=entries.map(n=>pnEntryHtml(n,false)).join("");
   else h+='<ul class="wn-single">'+entries[0].notes.map(x=>'<li>'+escapeHtml(x)+'</li>').join("")+'</ul>';
   h+='<button class="savebtn" id="wnOk">Got it</button>';
@@ -1553,7 +1671,11 @@ function openEdit(id){
     else addTask({title,list:cur.list,due:effDue,recur,pri:cur.pri,bill:cur.bill,recurDom,day:dayKey()});
     save();closeSheet();render();if($("#v-recurring").classList.contains("active"))renderRecurring();
   };
-  if(t)$("#eDel").onclick=()=>{S.tasks=S.tasks.filter(x=>x.id!==id);save();closeSheet();render();if($("#v-recurring").classList.contains("active"))renderRecurring();toast("Deleted");};
+  if(t)$("#eDel").onclick=()=>{
+    const removed=S.tasks.find(x=>x.id===id);
+    S.tasks=S.tasks.filter(x=>x.id!==id);save();closeSheet();render();if($("#v-recurring").classList.contains("active"))renderRecurring();
+    toast("Deleted","Undo",()=>{if(removed){S.tasks.push(removed);save();render();if($("#v-recurring").classList.contains("active"))renderRecurring();}});
+  };
 }
 
 /* ============================================================
@@ -1568,7 +1690,11 @@ function renderRecurring(){
     '<button class="del" data-del="'+t.id+'">🗑</button></div>').join("")
     :'<div class="empty">No recurring items yet</div>';
   $$('[data-edit]',el).forEach(b=>b.onclick=()=>openEdit(b.dataset.edit));
-  $$('[data-del]',el).forEach(b=>b.onclick=()=>{S.tasks=S.tasks.filter(x=>x.id!==b.dataset.del);save();renderRecurring();render();toast("Deleted");});
+  $$('[data-del]',el).forEach(b=>b.onclick=()=>{
+    const removed=S.tasks.find(x=>x.id===b.dataset.del);
+    S.tasks=S.tasks.filter(x=>x.id!==b.dataset.del);save();renderRecurring();render();
+    toast("Deleted","Undo",()=>{if(removed){S.tasks.push(removed);save();renderRecurring();render();}});
+  });
 }
 
 /* ============================================================
@@ -1623,25 +1749,37 @@ function navTo(v,noNav){
   if(v==="recurring")renderRecurring();
   if(v==="recap"&&!noNav)renderRecap(false);
 }
-function toast(msg){
+function toast(msg,actLabel,actFn){
   const t=$("#toast");clearTimeout(t._t);
-  t.textContent=msg;
-  t.classList.add("show");
-  t._t=setTimeout(()=>{t.classList.remove("show");},1900);
+  if(actLabel&&typeof actFn==="function"){
+    t.classList.add("has-act");
+    t.innerHTML='<span class="tmsg"></span><button type="button" class="toact"></button>';
+    t.querySelector(".tmsg").textContent=msg;
+    const btn=t.querySelector(".toact");btn.textContent=actLabel;
+    btn.onclick=()=>{clearTimeout(t._t);t.classList.remove("show");try{actFn();}catch(e){}};
+    t.classList.add("show");
+    t._t=setTimeout(()=>{t.classList.remove("show");},5000);   // longer so there's time to tap Undo
+  }else{
+    t.classList.remove("has-act");
+    t.textContent=msg;
+    t.classList.add("show");
+    t._t=setTimeout(()=>{t.classList.remove("show");},1900);
+  }
 }
 
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function escapeAttr(s){return escapeHtml(s);}
 
-function effectiveDark(){const t=S.settings.theme;
+// Theme is a DEVICE-LOCAL pref (prefs.theme), never synced — so dark/light stays per-device.
+function effectiveDark(){const t=prefs.theme;
   if(t==="dark")return true;if(t==="light")return false;
   return window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches;}
-function applyTheme(){const t=S.settings.theme;
+function applyTheme(){const t=prefs.theme;
   if(t==="auto")document.documentElement.removeAttribute("data-theme");
   else document.documentElement.setAttribute("data-theme",t);
   $$("#themeSeg button").forEach(b=>b.classList.toggle("on",b.dataset.theme===t));
   const tb=$("#themeToggle");if(tb)tb.textContent=effectiveDark()?"☀️":"🌙";}
-function toggleTheme(){S.settings.theme=effectiveDark()?"light":"dark";save();applyTheme();}
+function toggleTheme(){prefs.theme=effectiveDark()?"light":"dark";savePrefs();applyTheme();}
 
 function wire(){
   // quick add (with ramble-tidy + choose-your-words)
@@ -1695,18 +1833,19 @@ function wire(){
   $("#streak").onclick=()=>navTo("recap");
   $("#themeToggle").onclick=toggleTheme;
   $("#overduePill").onclick=()=>{
-    if(overdueTotal()>0 && overdueCount(activeTab)===0){activeTab=(activeTab==="personal"?"work":"personal");S.settings.tab=activeTab;}
-    activeFilter="overdue";save();render();
+    // which tab/filter you're viewing is a device-local pref → savePrefs(), never save()/push
+    if(overdueTotal()>0 && overdueCount(activeTab)===0){activeTab=(activeTab==="personal"?"work":"personal");prefs.tab=activeTab;}
+    activeFilter="overdue";savePrefs();render();
     try{scrollTo({top:0,behavior:"smooth"});}catch(e){scrollTo(0,0);}
   };
 
-  // list tabs (Personal / Work) + date filter
+  // list tabs (Personal / Work) + date filter — both device-local view prefs
   $$("#listTabs .ltab").forEach(b=>b.onclick=()=>{
-    activeTab=b.dataset.tab;S.settings.tab=activeTab;save();renderActive();renderDone();});
+    activeTab=b.dataset.tab;prefs.tab=activeTab;savePrefs();renderActive();renderDone();});
   $$("#filters .fchip").forEach(b=>b.onclick=()=>{
     activeFilter=b.dataset.filter;
-    if(activeFilter!=="overdue")S.settings.filter=activeFilter; // "overdue" stays ephemeral, not the sticky default
-    save();renderActive();});
+    if(activeFilter!=="overdue")prefs.filter=activeFilter; // "overdue" stays ephemeral, not the sticky default
+    savePrefs();renderActive();});
 
   // done collapse
   $("#doneHd").onclick=()=>{$("#doneHd").classList.toggle("collapsed");$("#doneWrap").classList.toggle("collapsed");};
@@ -1766,8 +1905,22 @@ function wire(){
     else { gcalRestore(); gcalSilentRefresh(); }          // resume: re-arm quietly, no popup
     refreshGcalStatus();
   };
-  $$("#themeSeg button").forEach(b=>b.onclick=()=>{S.settings.theme=b.dataset.theme;save();applyTheme();});
-  $("#wipe").onclick=()=>{if(confirm("Clear everything and start empty?")){S=seed();S.tasks=[];S.log=[];S.bring=[];save();navTo("today");toast("Cleared");}};
+  $$("#themeSeg button").forEach(b=>b.onclick=()=>{prefs.theme=b.dataset.theme;savePrefs();applyTheme();});
+  $("#wipe").onclick=()=>{
+    if(!confirm("Clear everything on THIS device and start empty?\n\nThis also turns off cloud sync and the shared list here. Your cloud backup is left untouched — re-enter your sync key to bring it back.\n\nThis can’t be undone on this device."))return;
+    // Local-only reset: disconnect first so we never push the empty state up to the cloud / other devices.
+    try{ if(window.__dbShared&&window.__dbShared.connected)window.__dbShared.disconnect(); }catch(e){}
+    try{ if(window.__dbCloud&&window.__dbCloud.connected)window.__dbCloud.disconnect(); }catch(e){}
+    sharedShop=null; personalShopBackup=null;
+    try{localStorage.removeItem(SYNCKEY_LS);localStorage.removeItem(SHARECODE_LS);localStorage.removeItem(PERSONALSHOP_LS);}catch(e){}
+    S=seed();                       // already empty; updatedAt stays 0 so it can't out-rank a real cloud backup
+    saveLocalOnly();                // NEVER save()/push — keep the cloud copy intact
+    const sk=$("#setSyncKey");if(sk)sk.value="";
+    const sc=$("#setShareCode");if(sc)sc.value="";
+    const ss=$("#syncStatus");if(ss){ss.textContent="Off — your list is saved on this device only.";ss.dataset.state="";}
+    const sh=$("#shareStatus");if(sh){sh.textContent="Off — your shopping list is private to you.";sh.dataset.state="";}
+    navTo("today");toast("Cleared on this device");
+  };
 
   // patch notes list in Settings
   renderPatchList();
@@ -1775,12 +1928,16 @@ function wire(){
 
 /* ---- boot ---- */
 load();
-activeTab=S.settings.tab||"personal";
-activeFilter=S.settings.filter||"week";
 if(!Array.isArray(S.shopping))S.shopping=[];   // migrate older saves that predate the shopping list
+["tasks","bring","calendar","log"].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[];});  // Firebase/legacy empty-array guard
+if(!S.settings||typeof S.settings!=="object")S.settings={};
 if(typeof S.settings.dayReset!=="number")S.settings.dayReset=DAY_RESET_HOUR;   // backfill the day-reset hour
 if(typeof S.settings.shareCode!=="string")S.settings.shareCode="";   // backfill shared-list code
 if(typeof S.settings.gcalPaused!=="boolean")S.settings.gcalPaused=false;   // backfill calendar pause flag
+initPrefs();                                   // device-local view/theme prefs (migrates once from settings)
+activeTab=prefs.tab||"personal";
+activeFilter=prefs.filter||"week";
+trimLog();                                     // prune any over-long activity log carried in from before
 if(!gcalPaused()){
   gcalRestore();   // re-use a still-valid Google Calendar token from a previous session
   gcalSilentRefresh();  // …and quietly renew it in the background if it's expiring — no popup
@@ -1797,12 +1954,36 @@ maybeWhatsNew(); // one-time "What's New" pop-up when this build is newer than t
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)dayRollover();});
 window.addEventListener("focus",dayRollover);
 
+// Escape closes the open sheet (keyboard accessibility).
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){const sh=$("#sheet");if(sh&&sh.classList.contains("show"))closeSheet();}});
+
 /* Ask the browser not to auto-evict our data under storage pressure (installed PWAs are usually granted this). */
 if(navigator.storage&&navigator.storage.persist){navigator.storage.persist().catch(()=>{});}
 
 /* PWA: register the service worker so Daybreak installs to the home screen and works offline */
+/* ---- service worker + "a new version is ready" banner ---- */
+function showUpdateBanner(worker){
+  const bar=$("#updbar");if(!bar)return;
+  bar.classList.add("show");
+  const btn=$("#updBtn");
+  if(btn)btn.onclick=()=>{try{worker&&worker.postMessage({type:"SKIP_WAITING"});}catch(e){} setTimeout(()=>location.reload(),150);};
+}
 if("serviceWorker" in navigator){
-  addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+  addEventListener("load",()=>{
+    navigator.serviceWorker.register("./sw.js").then(reg=>{
+      // a worker is already waiting (updated while the app was closed)
+      if(reg.waiting && navigator.serviceWorker.controller)showUpdateBanner(reg.waiting);
+      reg.addEventListener("updatefound",()=>{
+        const nw=reg.installing;if(!nw)return;
+        nw.addEventListener("statechange",()=>{
+          // "installed" + an existing controller ⇒ this is an UPDATE, not the first install
+          if(nw.state==="installed" && navigator.serviceWorker.controller)showUpdateBanner(nw);
+        });
+      });
+    }).catch(()=>{});
+    let reloaded=false;
+    navigator.serviceWorker.addEventListener("controllerchange",()=>{if(reloaded)return;reloaded=true;location.reload();});
+  });
 }
 </script>
 
@@ -1852,8 +2033,9 @@ if("serviceWorker" in navigator){
       disconnect(){ if(curRef) off(curRef); curRef=null; curKey=""; this.connected=false; lastSent=""; primed=false; status("Off — your list is saved on this device only.",""); },
       push(obj){
         if(!curRef||!this.connected||!primed||!obj) return;   // wait until we've seen the cloud's current value first
-        const s=JSON.stringify(obj); if(s===lastSent) return; lastSent=s;
-        set(curRef,s).catch(e=>{ status("Cloud sync error — check the database rules in Firebase.","err"); console.warn("[Daybreak] DB write error:",e); });
+        const s=JSON.stringify(obj); if(s===lastSent) return;
+        const prev=lastSent; lastSent=s;   // optimistic; roll back if the write fails so a later identical edit still retries
+        set(curRef,s).catch(e=>{ if(lastSent===s)lastSent=prev; status("Cloud sync error — check the database rules in Firebase.","err"); console.warn("[Daybreak] DB write error:",e); });
       },
       /* ---- dated snapshots (kept under daybreak/<key>/backups) — the restore safety net ---- */
       async backupSave(day,snap){

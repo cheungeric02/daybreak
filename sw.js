@@ -1,10 +1,16 @@
 /* Daybreak service worker — offline app shell.
    Bump CACHE when index.html changes so clients pull the new build. */
-const CACHE = "daybreak-v32";
+const CACHE = "daybreak-v33";
 const CORE = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
 
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
+  // NOTE: no automatic skipWaiting — a new build waits so the app can show a "Reload now" banner.
+  // The page posts {type:"SKIP_WAITING"} when the user chooses to update.
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)));
+});
+
+self.addEventListener("message", e => {
+  if (e.data && e.data.type === "SKIP_WAITING") self.skipWaiting();
 });
 
 self.addEventListener("activate", e => {
